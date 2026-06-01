@@ -39,3 +39,9 @@ knife4j:
   enable: true
   setting:
     language: zh_cn
+
+minio:
+  endpoint: http://localhost:9000
+  access-key: minioadmin
+  secret-key: minioadmin
+  bucket: ecommerce-images
