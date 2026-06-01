@@ -6,8 +6,10 @@ import com.ecommerce.category.entity.Category;
 import com.ecommerce.category.mapper.CategoryMapper;
 import com.ecommerce.common.exception.BizException;
 import com.ecommerce.common.result.PageResult;
+import com.ecommerce.product.dto.ProductCreateRequest;
 import com.ecommerce.product.dto.ProductDetailResponse;
 import com.ecommerce.product.dto.ProductListRequest;
+import com.ecommerce.product.dto.ProductUpdateRequest;
 import com.ecommerce.product.dto.SkuItem;
 import com.ecommerce.product.entity.Product;
 import com.ecommerce.product.entity.ProductSku;
@@ -15,6 +17,7 @@ import com.ecommerce.product.mapper.ProductMapper;
 import com.ecommerce.product.mapper.ProductSkuMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 
 @Service
@@ -71,6 +74,98 @@ public class ProductService {
                 .map(sku -> new SkuItem(sku.getId(), sku.getSkuName(), sku.getPrice(), sku.getStock(), sku.getAttributes()))
                 .toList());
         return response;
+    }
+
+    // ==================== 后台管理接口 ====================
+
+    @Transactional
+    public Long createProduct(ProductCreateRequest request) {
+        Category category = categoryMapper.selectById(request.getCategoryId());
+        if (category == null) throw new BizException(400, "分类不存在");
+        Product product = new Product();
+        product.setName(request.getName());
+        product.setDescription(request.getDescription());
+        product.setCategoryId(request.getCategoryId());
+        product.setMainImage(request.getMainImage());
+        product.setImages(request.getImages());
+        product.setPrice(request.getPrice());
+        product.setStatus(1);
+        product.setSaleCount(0);
+        productMapper.insert(product);
+        if (request.getSkuList() != null && !request.getSkuList().isEmpty()) {
+            for (ProductCreateRequest.SkuCreateItem skuReq : request.getSkuList()) {
+                ProductSku sku = new ProductSku();
+                sku.setProductId(product.getId());
+                sku.setSkuName(skuReq.getSkuName());
+                sku.setPrice(skuReq.getPrice());
+                sku.setStock(skuReq.getStock());
+                sku.setAttributes(skuReq.getAttributes());
+                productSkuMapper.insert(sku);
+            }
+        }
+        return product.getId();
+    }
+
+    @Transactional
+    public void updateProduct(Long id, ProductUpdateRequest request) {
+        Product product = getById(id);
+        if (request.getName() != null) product.setName(request.getName());
+        if (request.getDescription() != null) product.setDescription(request.getDescription());
+        if (request.getCategoryId() != null) {
+            Category category = categoryMapper.selectById(request.getCategoryId());
+            if (category == null) throw new BizException(400, "分类不存在");
+            product.setCategoryId(request.getCategoryId());
+        }
+        if (request.getMainImage() != null) product.setMainImage(request.getMainImage());
+        if (request.getImages() != null) product.setImages(request.getImages());
+        if (request.getPrice() != null) product.setPrice(request.getPrice());
+        if (request.getStatus() != null) product.setStatus(request.getStatus());
+        productMapper.updateById(product);
+        if (request.getSkuList() != null) {
+            productSkuMapper.delete(new LambdaQueryWrapper<ProductSku>().eq(ProductSku::getProductId, id));
+            for (ProductCreateRequest.SkuCreateItem skuReq : request.getSkuList()) {
+                ProductSku sku = new ProductSku();
+                sku.setProductId(id);
+                sku.setSkuName(skuReq.getSkuName());
+                sku.setPrice(skuReq.getPrice());
+                sku.setStock(skuReq.getStock());
+                sku.setAttributes(skuReq.getAttributes());
+                productSkuMapper.insert(sku);
+            }
+        }
+    }
+
+    @Transactional
+    public void deleteProduct(Long id) {
+        getById(id);
+        productSkuMapper.delete(new LambdaQueryWrapper<ProductSku>().eq(ProductSku::getProductId, id));
+        productMapper.deleteById(id);
+    }
+
+    public void updateProductStatus(Long id, Integer status) {
+        Product product = getById(id);
+        product.setStatus(status);
+        productMapper.updateById(product);
+    }
+
+    public PageResult<Product> listAllProducts(ProductListRequest request) {
+        LambdaQueryWrapper<Product> wrapper = new LambdaQueryWrapper<>();
+        if (request.getKeyword() != null && !request.getKeyword().isBlank()) {
+            wrapper.like(Product::getName, request.getKeyword());
+        }
+        if (request.getCategoryId() != null) {
+            wrapper.eq(Product::getCategoryId, request.getCategoryId());
+        }
+        if (request.getMinPrice() != null) {
+            wrapper.ge(Product::getPrice, request.getMinPrice());
+        }
+        if (request.getMaxPrice() != null) {
+            wrapper.le(Product::getPrice, request.getMaxPrice());
+        }
+        applySorting(wrapper, request);
+        Page<Product> page = new Page<>(request.getPageNum(), request.getPageSize());
+        Page<Product> result = productMapper.selectPage(page, wrapper);
+        return new PageResult<>(result.getRecords(), result.getTotal(), result.getCurrent(), result.getSize());
     }
 
     public Product getById(Long id) {
