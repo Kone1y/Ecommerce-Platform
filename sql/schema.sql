@@ -33,3 +33,59 @@ CREATE TABLE IF NOT EXISTS `user_address` (
     `update_time` DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     INDEX `idx_user_id` (`user_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户收货地址表';
+
+-- =============================================
+-- Phase 2: Product Management Tables
+-- =============================================
+
+CREATE TABLE IF NOT EXISTS `category` (
+    `id` BIGINT PRIMARY KEY AUTO_INCREMENT,
+    `parent_id` BIGINT DEFAULT 0 COMMENT 'Parent category ID, 0 = top-level',
+    `name` VARCHAR(50) NOT NULL COMMENT 'Category name',
+    `icon` VARCHAR(255) COMMENT 'Icon URL',
+    `sort` INT DEFAULT 0 COMMENT 'Sort order, lower first',
+    `status` TINYINT DEFAULT 1 COMMENT '1-enabled 0-disabled',
+    `create_time` DATETIME DEFAULT CURRENT_TIMESTAMP,
+    `update_time` DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    INDEX `idx_parent_id` (`parent_id`),
+    INDEX `idx_status` (`status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='Product category';
+
+CREATE TABLE IF NOT EXISTS `product` (
+    `id` BIGINT PRIMARY KEY AUTO_INCREMENT,
+    `name` VARCHAR(200) NOT NULL COMMENT 'Product name',
+    `description` TEXT COMMENT 'Product description',
+    `category_id` BIGINT NOT NULL COMMENT 'Category ID',
+    `main_image` VARCHAR(255) COMMENT 'Main image URL',
+    `images` JSON COMMENT 'Carousel images, JSON array',
+    `price` DECIMAL(10,2) NOT NULL COMMENT 'Base price',
+    `status` TINYINT DEFAULT 1 COMMENT '1-on-shelf 0-off-shelf',
+    `sale_count` INT DEFAULT 0 COMMENT 'Sales count',
+    `create_time` DATETIME DEFAULT CURRENT_TIMESTAMP,
+    `update_time` DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    INDEX `idx_category_id` (`category_id`),
+    INDEX `idx_status` (`status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='Product';
+
+CREATE TABLE IF NOT EXISTS `product_sku` (
+    `id` BIGINT PRIMARY KEY AUTO_INCREMENT,
+    `product_id` BIGINT NOT NULL COMMENT 'Product ID',
+    `sku_name` VARCHAR(100) NOT NULL COMMENT 'SKU name, e.g. Red-XL',
+    `price` DECIMAL(10,2) NOT NULL COMMENT 'SKU price',
+    `stock` INT NOT NULL DEFAULT 0 COMMENT 'Stock quantity',
+    `attributes` JSON COMMENT 'Spec attributes, e.g. {"color":"red","size":"XL"}',
+    `create_time` DATETIME DEFAULT CURRENT_TIMESTAMP,
+    `update_time` DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    INDEX `idx_product_id` (`product_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='Product SKU';
+
+INSERT IGNORE INTO `category` (`id`, `parent_id`, `name`, `icon`, `sort`, `status`) VALUES
+(1, 0, '数码电子', NULL, 1, 1),
+(2, 0, '服装鞋帽', NULL, 2, 1),
+(3, 0, '食品饮料', NULL, 3, 1),
+(4, 1, '手机', NULL, 1, 1),
+(5, 1, '电脑', NULL, 2, 1),
+(6, 2, '男装', NULL, 1, 1),
+(7, 2, '女装', NULL, 2, 1),
+(8, 4, '智能手机', NULL, 1, 1),
+(9, 4, '功能手机', NULL, 2, 1);
