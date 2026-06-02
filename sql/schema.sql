@@ -156,3 +156,33 @@ CREATE TABLE IF NOT EXISTS `payment_record` (
     `update_time` DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     INDEX `idx_order_id` (`order_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='支付记录表';
+
+-- =============================================
+-- Phase 5: Seckill Tables
+-- =============================================
+
+CREATE TABLE IF NOT EXISTS `seckill_product` (
+    `id` BIGINT PRIMARY KEY AUTO_INCREMENT,
+    `product_id` BIGINT NOT NULL COMMENT '关联商品ID',
+    `sku_id` BIGINT NOT NULL COMMENT '关联SKU ID',
+    `seckill_price` DECIMAL(10,2) NOT NULL COMMENT '秒杀价格',
+    `total_stock` INT NOT NULL COMMENT '总库存',
+    `available_stock` INT NOT NULL COMMENT '可用库存',
+    `start_time` DATETIME NOT NULL COMMENT '秒杀开始时间',
+    `end_time` DATETIME NOT NULL COMMENT '秒杀结束时间',
+    `status` TINYINT DEFAULT 1 COMMENT '1-进行中 0-未开始 2-已结束',
+    `create_time` DATETIME DEFAULT CURRENT_TIMESTAMP,
+    `update_time` DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    INDEX `idx_product_id` (`product_id`),
+    INDEX `idx_time` (`start_time`, `end_time`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='秒杀商品表';
+
+CREATE TABLE IF NOT EXISTS `seckill_order` (
+    `id` BIGINT PRIMARY KEY AUTO_INCREMENT,
+    `user_id` BIGINT NOT NULL COMMENT '用户ID',
+    `order_id` BIGINT COMMENT '关联订单ID（异步创建成功后填充）',
+    `seckill_product_id` BIGINT NOT NULL COMMENT '秒杀商品ID',
+    `status` TINYINT DEFAULT 0 COMMENT '0-排队中 1-成功 2-失败',
+    `create_time` DATETIME DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY `uk_user_product` (`user_id`, `seckill_product_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='秒杀订单表';
