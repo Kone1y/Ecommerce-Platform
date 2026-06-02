@@ -310,3 +310,14 @@ export interface WebSocketMessage {
 
 /** 通知类型颜色映射 (Element Plus tag type) */
 export type NotificationTagType = '' | 'success' | 'warning' | 'info' | 'danger'
+
+/** 分类（扁平结构，用于管理端） */
+export interface Category {
+  id: number
+  parentId: number
+  name: string
+  icon: string | null
+  sort: number
+  status: number
+  createTime: string
+}
