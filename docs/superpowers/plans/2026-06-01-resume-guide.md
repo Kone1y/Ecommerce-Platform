@@ -11,7 +11,8 @@
 - **Phase 3** ✅ 已完成（购物车CRUD + 订单系统 + 支付模拟 + 订单状态机）
 - **Phase 4** ✅ 已完成（后台管理 @AdminOnly AOP + 商品/订单/用户管理 + 数据仪表盘统计）
 - **Phase 5** ✅ 已完成（秒杀系统 + Redis Lua原子扣减 + Guava限流 + RabbitMQ异步下单 + 死信队列 + 库存预热）
-- **Phase 6~8** 📋 计划已写好，尚未实现
+- **Phase 6** ✅ 已完成（Elasticsearch 搜索 + 全文搜索 + 搜索建议 + 高亮 + Spring Event 异步同步）
+- **Phase 7~8** 📋 计划已写好，尚未实现
 
 实现计划文件在：`D:\AppCode\langchain\ecommerce-platform\docs\superpowers\plans\`
 
@@ -23,11 +24,11 @@
 | `2026-06-01-phase3-cart-order.md` | ✅ 已完成 | 购物车 + 订单 + 支付 |
 | `2026-06-01-phase4-admin.md` | ✅ 已完成 | 后台管理 + 数据仪表盘 |
 | `2026-06-01-phase5-seckill.md` | ✅ 已完成 | 秒杀系统 |
-| `2026-06-01-phase6-search.md` | 📋 待实现 | Elasticsearch 搜索 |
+| `2026-06-01-phase6-search.md` | ✅ 已完成 | Elasticsearch 搜索 |
 | `2026-06-01-phase7-notification-payment-stats.md` | 📋 待实现 | 通知 + WebSocket + 支付超时 |
 | `2026-06-01-phase8-integration.md` | 📋 待实现 | 联调测试 + 文档 |
 
-**下一步：执行 Phase 6（Elasticsearch 搜索服务）**
+**下一步：执行 Phase 7（通知 + WebSocket + 支付超时）**
 
 ---
 
@@ -47,11 +48,12 @@ docker-compose up -d
 docker ps
 ```
 
-应该看到四个容器：
+应该看到五个容器：
 - `ecommerce-mysql`（端口 3306）
 - `ecommerce-redis`（端口 6379）
 - `ecommerce-minio`（端口 9000/9001）
 - `ecommerce-rabbitmq`（端口 5672/15672）
+- `ecommerce-elasticsearch`（端口 9200/9300）
 
 ### 2. 验证数据库连接
 
@@ -190,7 +192,13 @@ D:\AppCode\langchain\ecommerce-platform\
 │       │   ├── service/            # SeckillService, SeckillProductService, SeckillStockService
 │       │   ├── consumer/           # SeckillOrderConsumer（RabbitMQ）
 │       │   └── controller/         # SeckillController, SeckillAdminController
-│       ├── search/                 # （Phase 6）
+│       ├── search/                 # 搜索模块 ✅
+│       │   ├── document/           # ProductDocument（ES 索引映射）
+│       │   ├── repository/         # ProductEsRepository
+│       │   ├── dto/                # SearchRequest, SearchResultVO, SuggestVO
+│       │   ├── event/              # ProductChangeEvent
+│       │   ├── service/            # SearchService, ProductSyncService
+│       │   └── controller/         # SearchController
 │       ├── notification/           # （Phase 7）
 │       └── admin/                  # （Phase 4）
 └── docs/superpowers/plans/         # 全部实现计划
@@ -227,11 +235,12 @@ git log --oneline
 - Phase 3 已完成（购物车CRUD/订单创建/支付模拟/订单状态机/库存扣减）
 - Phase 4 已完成（后台管理@AdminOnly AOP/商品订单用户CRUD/数据仪表盘统计）
 - Phase 5 已完成（秒杀系统/Redis Lua原子扣减/Guava限流/RabbitMQ异步下单/死信队列/库存预热）
-- Phase 6~8 的详细实现计划已写好
+- Phase 6 已完成（Elasticsearch搜索/全文搜索/搜索建议/高亮/Spring Event异步同步）
+- Phase 7~8 的详细实现计划已写好
 
 环境：
-- Docker Compose 启动 MySQL 8（端口3306, root/root123456, 数据库 ecommerce）、Redis 7（端口6379）、MinIO（端口9000/9001）、RabbitMQ 3.13（端口5672/15672, admin/admin123456）
-- Spring Boot 3.2.5 + MyBatis-Plus + Spring Security + JWT + MinIO + RabbitMQ
+- Docker Compose 启动 MySQL 8（端口3306, root/root123456, 数据库 ecommerce）、Redis 7（端口6379）、MinIO（端口9000/9001）、RabbitMQ 3.13（端口5672/15672, admin/admin123456）、Elasticsearch 8.12（端口9200/9300）
+- Spring Boot 3.2.5 + MyBatis-Plus + Spring Security + JWT + MinIO + RabbitMQ + Elasticsearch
 - Java 21, Maven 3.9.9
 
 请先阅读恢复指南：
@@ -240,8 +249,8 @@ D:\AppCode\langchain\ecommerce-platform\docs\superpowers\plans\2026-06-01-resume
 然后阅读总览计划：
 D:\AppCode\langchain\ecommerce-platform\docs\superpowers\plans\2026-06-01-ecommerce-master.md
 
-接下来执行 Phase 6（Elasticsearch 搜索服务），详细计划在：
-D:\AppCode\langchain\ecommerce-platform\docs\superpowers\plans\2026-06-01-phase6-search.md
+接下来执行 Phase 7（通知 + WebSocket + 支付超时），详细计划在：
+D:\AppCode\langchain\ecommerce-platform\docs\superpowers\plans\2026-06-01-phase7-notification-payment-stats.md
 
 请用 subagent-driven-development 方式逐个 Task 执行。每完成一个 Phase 都需要更新恢复指南文件。
 
@@ -291,7 +300,7 @@ docker exec -it ecommerce-redis redis-cli
 ## 七、注意事项
 
 1. **Docker 必须先启动** — 后端依赖 MySQL、Redis 和 MinIO，Docker 容器必须先 running
-2. **端口占用** — 3306（MySQL）、6379（Redis）、8080（后端）、9000/9001（MinIO）、5672/15672（RabbitMQ）不能被其他程序占用
+2. **端口占用** — 3306（MySQL）、6379（Redis）、8080（后端）、9000/9001（MinIO）、5672/15672（RabbitMQ）、9200/9300（Elasticsearch）不能被其他程序占用
 3. **数据库数据持久化** — Docker volume 保存了数据，`docker-compose down` 不会删除数据
 4. **如果要重置数据库** — `docker-compose down -v` 会删除 volumes（数据全部丢失），然后 `docker-compose up -d` 会重新建表
 5. **MinIO bucket** — `ecommerce-images` bucket 已创建并设为公开下载，首次启动时会自动创建
