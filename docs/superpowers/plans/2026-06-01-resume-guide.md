@@ -12,7 +12,8 @@
 - **Phase 4** ✅ 已完成（后台管理 @AdminOnly AOP + 商品/订单/用户管理 + 数据仪表盘统计）
 - **Phase 5** ✅ 已完成（秒杀系统 + Redis Lua原子扣减 + Guava限流 + RabbitMQ异步下单 + 死信队列 + 库存预热）
 - **Phase 6** ✅ 已完成（Elasticsearch 搜索 + 全文搜索 + 搜索建议 + 高亮 + Spring Event 异步同步）
-- **Phase 7~8** 📋 计划已写好，尚未实现
+- **Phase 7** ✅ 已完成（站内通知 + WebSocket实时推送 + 订单事件 + 支付超时自动取消 + @EnableScheduling）
+- **Phase 8** 📋 计划已写好，尚未实现
 
 实现计划文件在：`D:\AppCode\langchain\ecommerce-platform\docs\superpowers\plans\`
 
@@ -25,10 +26,10 @@
 | `2026-06-01-phase4-admin.md` | ✅ 已完成 | 后台管理 + 数据仪表盘 |
 | `2026-06-01-phase5-seckill.md` | ✅ 已完成 | 秒杀系统 |
 | `2026-06-01-phase6-search.md` | ✅ 已完成 | Elasticsearch 搜索 |
-| `2026-06-01-phase7-notification-payment-stats.md` | 📋 待实现 | 通知 + WebSocket + 支付超时 |
+| `2026-06-01-phase7-notification-payment-stats.md` | ✅ 已完成 | 通知 + WebSocket + 支付超时 |
 | `2026-06-01-phase8-integration.md` | 📋 待实现 | 联调测试 + 文档 |
 
-**下一步：执行 Phase 7（通知 + WebSocket + 支付超时）**
+**下一步：执行 Phase 8（联调测试 + 文档）**
 
 ---
 
@@ -61,7 +62,7 @@ docker ps
 docker exec ecommerce-mysql mysql -uroot -proot123456 -e "USE ecommerce; SHOW TABLES;"
 ```
 
-应该看到 11 张表：`user`、`user_address`、`category`、`product`、`product_sku`、`cart_item`、`orders`、`order_item`、`payment_record`、`seckill_product`、`seckill_order`。
+应该看到 12 张表：`user`、`user_address`、`category`、`product`、`product_sku`、`cart_item`、`orders`、`order_item`、`payment_record`、`seckill_product`、`seckill_order`、`notification`。
 
 ### 3. 编译后端项目
 
@@ -79,7 +80,7 @@ cd D:/AppCode/langchain/ecommerce-platform/backend
 mvn test -q
 ```
 
-应该输出 `Tests run: 30, Failures: 0, Errors: 0, Skipped: 0`，`BUILD SUCCESS`。
+应该输出 `Tests run: 40, Failures: 0, Errors: 0, Skipped: 0`，`BUILD SUCCESS`。
 
 ### 5. 启动后端服务
 
@@ -199,6 +200,17 @@ D:\AppCode\langchain\ecommerce-platform\
 │       │   ├── event/              # ProductChangeEvent
 │       │   ├── service/            # SearchService, ProductSyncService
 │       │   └── controller/         # SearchController
+│       ├── notification/           # 通知模块 ✅
+│       │   ├── entity/             # Notification
+│       │   ├── mapper/             # NotificationMapper
+│       │   ├── dto/                # NotificationVO, UnreadCountVO
+│       │   ├── service/            # NotificationService
+│       │   ├── event/              # OrderEvent, OrderEventPublisher
+│       │   ├── util/               # NotificationHelper
+│       │   ├── listener/           # NotificationEventListener
+│       │   ├── controller/         # NotificationController
+│       │   └── websocket/          # WebSocketSessionManager, NotificationWebSocketHandler
+│       ├── order/task/             # PaymentTimeoutTask（支付超时自动取消）✅
 │       ├── notification/           # （Phase 7）
 │       └── admin/                  # （Phase 4）
 └── docs/superpowers/plans/         # 全部实现计划
@@ -236,7 +248,8 @@ git log --oneline
 - Phase 4 已完成（后台管理@AdminOnly AOP/商品订单用户CRUD/数据仪表盘统计）
 - Phase 5 已完成（秒杀系统/Redis Lua原子扣减/Guava限流/RabbitMQ异步下单/死信队列/库存预热）
 - Phase 6 已完成（Elasticsearch搜索/全文搜索/搜索建议/高亮/Spring Event异步同步）
-- Phase 7~8 的详细实现计划已写好
+- Phase 7 已完成（站内通知/WebSocket实时推送/订单事件/支付超时自动取消）
+- Phase 8 的详细实现计划已写好
 
 环境：
 - Docker Compose 启动 MySQL 8（端口3306, root/root123456, 数据库 ecommerce）、Redis 7（端口6379）、MinIO（端口9000/9001）、RabbitMQ 3.13（端口5672/15672, admin/admin123456）、Elasticsearch 8.12（端口9200/9300）
@@ -249,8 +262,8 @@ D:\AppCode\langchain\ecommerce-platform\docs\superpowers\plans\2026-06-01-resume
 然后阅读总览计划：
 D:\AppCode\langchain\ecommerce-platform\docs\superpowers\plans\2026-06-01-ecommerce-master.md
 
-接下来执行 Phase 7（通知 + WebSocket + 支付超时），详细计划在：
-D:\AppCode\langchain\ecommerce-platform\docs\superpowers\plans\2026-06-01-phase7-notification-payment-stats.md
+接下来执行 Phase 8（联调测试 + 文档），详细计划在：
+D:\AppCode\langchain\ecommerce-platform\docs\superpowers\plans\2026-06-01-phase8-integration.md
 
 请用 subagent-driven-development 方式逐个 Task 执行。每完成一个 Phase 都需要更新恢复指南文件。
 
