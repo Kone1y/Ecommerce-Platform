@@ -9,7 +9,9 @@
 - **Phase 1** ✅ 已完成（用户系统 + Spring Security + JWT + 收货地址）
 - **Phase 2** ✅ 已完成（商品分类 + 商品CRUD + SKU管理 + MinIO图片上传）
 - **Phase 3** ✅ 已完成（购物车CRUD + 订单系统 + 支付模拟 + 订单状态机）
-- **Phase 4~8** 📋 计划已写好，尚未实现
+- **Phase 4** ✅ 已完成（后台管理 @AdminOnly AOP + 商品/订单/用户管理 + 数据仪表盘统计）
+- **Phase 5** ✅ 已完成（秒杀系统 + Redis Lua原子扣减 + Guava限流 + RabbitMQ异步下单 + 死信队列 + 库存预热）
+- **Phase 6~8** 📋 计划已写好，尚未实现
 
 实现计划文件在：`D:\AppCode\langchain\ecommerce-platform\docs\superpowers\plans\`
 
@@ -19,13 +21,13 @@
 | `2026-06-01-phase1-setup-users.md` | ✅ 已完成 | 项目搭建 + 用户系统 |
 | `2026-06-01-phase2-products.md` | ✅ 已完成 | 商品管理（分类 + CRUD + SKU + MinIO） |
 | `2026-06-01-phase3-cart-order.md` | ✅ 已完成 | 购物车 + 订单 + 支付 |
-| `2026-06-01-phase4-admin.md` | 📋 待实现 | 后台管理 + 数据仪表盘 |
-| `2026-06-01-phase5-seckill.md` | 📋 待实现 | 秒杀系统 |
+| `2026-06-01-phase4-admin.md` | ✅ 已完成 | 后台管理 + 数据仪表盘 |
+| `2026-06-01-phase5-seckill.md` | ✅ 已完成 | 秒杀系统 |
 | `2026-06-01-phase6-search.md` | 📋 待实现 | Elasticsearch 搜索 |
 | `2026-06-01-phase7-notification-payment-stats.md` | 📋 待实现 | 通知 + WebSocket + 支付超时 |
 | `2026-06-01-phase8-integration.md` | 📋 待实现 | 联调测试 + 文档 |
 
-**下一步：执行 Phase 4（后台管理 + 数据仪表盘）**
+**下一步：执行 Phase 6（Elasticsearch 搜索服务）**
 
 ---
 
@@ -45,10 +47,11 @@ docker-compose up -d
 docker ps
 ```
 
-应该看到三个容器：
+应该看到四个容器：
 - `ecommerce-mysql`（端口 3306）
 - `ecommerce-redis`（端口 6379）
 - `ecommerce-minio`（端口 9000/9001）
+- `ecommerce-rabbitmq`（端口 5672/15672）
 
 ### 2. 验证数据库连接
 
@@ -56,7 +59,7 @@ docker ps
 docker exec ecommerce-mysql mysql -uroot -proot123456 -e "USE ecommerce; SHOW TABLES;"
 ```
 
-应该看到 9 张表：`user`、`user_address`、`category`、`product`、`product_sku`、`cart_item`、`orders`、`order_item`、`payment_record`。
+应该看到 11 张表：`user`、`user_address`、`category`、`product`、`product_sku`、`cart_item`、`orders`、`order_item`、`payment_record`、`seckill_product`、`seckill_order`。
 
 ### 3. 编译后端项目
 
@@ -74,7 +77,7 @@ cd D:/AppCode/langchain/ecommerce-platform/backend
 mvn test -q
 ```
 
-应该输出 `Tests run: 23, Failures: 0, Errors: 0, Skipped: 0`，`BUILD SUCCESS`。
+应该输出 `Tests run: 30, Failures: 0, Errors: 0, Skipped: 0`，`BUILD SUCCESS`。
 
 ### 5. 启动后端服务
 
@@ -132,6 +135,8 @@ D:\AppCode\langchain\ecommerce-platform\
 │       │   ├── config/             # SecurityConfig, RedisConfig, MyBatisPlusConfig, Knife4jConfig, MinioConfig
 │       │   ├── service/             # MinioService（图片上传/删除）
 │       │   ├── handler/            # JsonTypeHandler（MyBatis-Plus JSON TypeHandler）
+│       │   ├── annotation/         # AdminOnly
+│       │   ├── aspect/             # AdminAspect（AOP 权限校验）
 │       │   ├── exception/          # BizException, GlobalExceptionHandler
 │       │   └── result/             # Result<T>, PageResult<T>
 │       ├── auth/                   # 认证模块
@@ -173,7 +178,18 @@ D:\AppCode\langchain\ecommerce-platform\
 │       │   ├── controller/         # OrderController, PaymentController
 │       │   ├── dto/                # CreateOrderRequest, OrderListVO, OrderDetailVO, PaymentRequest
 │       │   └── util/               # OrderNoGenerator
-│       ├── seckill/                # （Phase 5）
+│       ├── admin/                  # 后台管理模块 ✅
+│       │   ├── controller/         # AdminProductController, AdminOrderController, AdminUserController, DashboardController
+│       │   ├── service/            # AdminProductService, AdminOrderService, AdminUserService, StatisticsService
+│       │   ├── mapper/             # StatisticsMapper
+│       │   └── dto/                # Admin DTOs + Dashboard VOs
+│       ├── seckill/                # 秒杀模块 ✅
+│       │   ├── entity/             # SeckillProduct, SeckillOrder
+│       │   ├── mapper/             # SeckillProductMapper, SeckillOrderMapper
+│       │   ├── dto/                # SeckillProductRequest, SeckillOrderDTO, SeckillResultVO
+│       │   ├── service/            # SeckillService, SeckillProductService, SeckillStockService
+│       │   ├── consumer/           # SeckillOrderConsumer（RabbitMQ）
+│       │   └── controller/         # SeckillController, SeckillAdminController
 │       ├── search/                 # （Phase 6）
 │       ├── notification/           # （Phase 7）
 │       └── admin/                  # （Phase 4）
@@ -209,11 +225,13 @@ git log --oneline
 - Phase 1 已完成（用户注册/登录/JWT认证/收货地址CRUD）
 - Phase 2 已完成（商品分类/商品CRUD/SKU管理/MinIO图片上传）
 - Phase 3 已完成（购物车CRUD/订单创建/支付模拟/订单状态机/库存扣减）
-- Phase 4~8 的详细实现计划已写好
+- Phase 4 已完成（后台管理@AdminOnly AOP/商品订单用户CRUD/数据仪表盘统计）
+- Phase 5 已完成（秒杀系统/Redis Lua原子扣减/Guava限流/RabbitMQ异步下单/死信队列/库存预热）
+- Phase 6~8 的详细实现计划已写好
 
 环境：
-- Docker Compose 启动 MySQL 8（端口3306, root/root123456, 数据库 ecommerce）、Redis 7（端口6379）、MinIO（端口9000/9001）
-- Spring Boot 3.2.5 + MyBatis-Plus + Spring Security + JWT + MinIO
+- Docker Compose 启动 MySQL 8（端口3306, root/root123456, 数据库 ecommerce）、Redis 7（端口6379）、MinIO（端口9000/9001）、RabbitMQ 3.13（端口5672/15672, admin/admin123456）
+- Spring Boot 3.2.5 + MyBatis-Plus + Spring Security + JWT + MinIO + RabbitMQ
 - Java 21, Maven 3.9.9
 
 请先阅读恢复指南：
@@ -222,8 +240,8 @@ D:\AppCode\langchain\ecommerce-platform\docs\superpowers\plans\2026-06-01-resume
 然后阅读总览计划：
 D:\AppCode\langchain\ecommerce-platform\docs\superpowers\plans\2026-06-01-ecommerce-master.md
 
-接下来执行 Phase 4（后台管理 + 数据仪表盘），详细计划在：
-D:\AppCode\langchain\ecommerce-platform\docs\superpowers\plans\2026-06-01-phase4-admin.md
+接下来执行 Phase 6（Elasticsearch 搜索服务），详细计划在：
+D:\AppCode\langchain\ecommerce-platform\docs\superpowers\plans\2026-06-01-phase6-search.md
 
 请用 subagent-driven-development 方式逐个 Task 执行。每完成一个 Phase 都需要更新恢复指南文件。
 
@@ -273,11 +291,12 @@ docker exec -it ecommerce-redis redis-cli
 ## 七、注意事项
 
 1. **Docker 必须先启动** — 后端依赖 MySQL、Redis 和 MinIO，Docker 容器必须先 running
-2. **端口占用** — 3306（MySQL）、6379（Redis）、8080（后端）、9000/9001（MinIO）不能被其他程序占用
+2. **端口占用** — 3306（MySQL）、6379（Redis）、8080（后端）、9000/9001（MinIO）、5672/15672（RabbitMQ）不能被其他程序占用
 3. **数据库数据持久化** — Docker volume 保存了数据，`docker-compose down` 不会删除数据
 4. **如果要重置数据库** — `docker-compose down -v` 会删除 volumes（数据全部丢失），然后 `docker-compose up -d` 会重新建表
 5. **MinIO bucket** — `ecommerce-images` bucket 已创建并设为公开下载，首次启动时会自动创建
-6. **API 权限** — `/api/products/**` 和 `/api/categories/tree` 是公开接口（无需 token），`/api/admin/**` 需要 ADMIN 角色
+6. **RabbitMQ 管理界面** — 浏览器打开 `http://localhost:15672`（账号 admin/admin123456）
+7. **API 权限** — `/api/products/**`、`/api/categories/tree`、`/api/seckill/list` 是公开接口（无需 token），`/api/admin/**` 需要 ADMIN 角色
 
 ---
 
