@@ -60,3 +60,6 @@ minio:
   access-key: minioadmin
   secret-key: minioadmin
   bucket: ecommerce-images
+
+websocket:
+  allowed-origins: "*"

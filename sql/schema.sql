@@ -186,3 +186,19 @@ CREATE TABLE IF NOT EXISTS `seckill_order` (
     `create_time` DATETIME DEFAULT CURRENT_TIMESTAMP,
     UNIQUE KEY `uk_user_product` (`user_id`, `seckill_product_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='秒杀订单表';
+
+-- =============================================
+-- Phase 7: Notification Table
+-- =============================================
+
+-- 站内通知表
+CREATE TABLE IF NOT EXISTS `notification` (
+    `id` BIGINT PRIMARY KEY AUTO_INCREMENT,
+    `user_id` BIGINT NOT NULL,
+    `title` VARCHAR(200) NOT NULL,
+    `content` TEXT,
+    `type` VARCHAR(20) NOT NULL COMMENT 'ORDER/SYSTEM/PROMOTION',
+    `is_read` TINYINT DEFAULT 0 COMMENT '0-未读 1-已读',
+    `create_time` DATETIME DEFAULT CURRENT_TIMESTAMP,
+    INDEX `idx_user_read` (`user_id`, `is_read`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='站内通知表';
