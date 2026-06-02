@@ -1,6 +1,7 @@
 package com.ecommerce.product.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.ecommerce.product.entity.ProductSku;
 import com.ecommerce.product.mapper.ProductSkuMapper;
 import lombok.RequiredArgsConstructor;
@@ -24,20 +25,29 @@ public class ProductSkuService {
         return productSkuMapper.selectById(skuId);
     }
 
-    public boolean deductStock(Long skuId, int quantity) {
-        ProductSku sku = productSkuMapper.selectById(skuId);
-        if (sku == null || sku.getStock() < quantity) return false;
-        sku.setStock(sku.getStock() - quantity);
-        productSkuMapper.updateById(sku);
-        return true;
+    public ProductSku getByIdForUpdate(Long skuId) {
+        return productSkuMapper.selectOne(
+                new LambdaQueryWrapper<ProductSku>()
+                        .eq(ProductSku::getId, skuId)
+                        .last("FOR UPDATE")
+        );
+    }
+
+    public int deductStock(Long skuId, int quantity) {
+        return productSkuMapper.update(null,
+                new LambdaUpdateWrapper<ProductSku>()
+                        .eq(ProductSku::getId, skuId)
+                        .ge(ProductSku::getStock, quantity)
+                        .setSql("stock = stock - " + quantity)
+        );
     }
 
     public void addStock(Long skuId, int quantity) {
-        ProductSku sku = productSkuMapper.selectById(skuId);
-        if (sku != null) {
-            sku.setStock(sku.getStock() + quantity);
-            productSkuMapper.updateById(sku);
-        }
+        productSkuMapper.update(null,
+                new LambdaUpdateWrapper<ProductSku>()
+                        .eq(ProductSku::getId, skuId)
+                        .setSql("stock = stock + " + quantity)
+        );
     }
 
     public int getTotalStock(Long productId) {

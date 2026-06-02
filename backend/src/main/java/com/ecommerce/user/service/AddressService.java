@@ -18,6 +18,10 @@ public class AddressService {
 
     private final UserAddressMapper addressMapper;
 
+    public UserAddress getById(Long addressId) {
+        return addressMapper.selectById(addressId);
+    }
+
     public List<UserAddress> listByUserId(Long userId) {
         return addressMapper.selectList(
                 new LambdaQueryWrapper<UserAddress>()
