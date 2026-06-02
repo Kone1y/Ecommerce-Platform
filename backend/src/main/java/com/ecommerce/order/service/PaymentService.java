@@ -2,6 +2,7 @@ package com.ecommerce.order.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.ecommerce.common.exception.BizException;
+import com.ecommerce.notification.event.OrderEventPublisher;
 import com.ecommerce.order.entity.Order;
 import com.ecommerce.order.entity.PaymentRecord;
 import com.ecommerce.order.mapper.PaymentRecordMapper;
@@ -21,6 +22,7 @@ public class PaymentService {
 
     private final PaymentRecordMapper paymentRecordMapper;
     private final OrderService orderService;
+    private final OrderEventPublisher orderEventPublisher;
 
     @Transactional(rollbackFor = Exception.class)
     public PaymentRecord createPayment(Long userId, Long orderId, String paymentMethod) {
@@ -86,10 +88,16 @@ public class PaymentService {
 
         Order order = orderService.getOrderById(paymentRecord.getOrderId());
         if (order != null && order.getStatus() == OrderService.STATUS_PENDING_PAY) {
+            int oldStatus = order.getStatus();
             order.setStatus(OrderService.STATUS_PAID);
             order.setPayMethod(paymentRecord.getPaymentMethod());
             order.setPayTime(LocalDateTime.now());
             orderService.updateOrderStatus(order.getId(), OrderService.STATUS_PAID);
+
+            orderEventPublisher.publishOrderStatusChanged(
+                    order.getId(), order.getOrderNo(), order.getUserId(),
+                    oldStatus, OrderService.STATUS_PAID, order.getTotalAmount()
+            );
         }
     }
 }

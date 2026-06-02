@@ -14,6 +14,7 @@ import com.ecommerce.order.entity.Order;
 import com.ecommerce.order.entity.OrderItem;
 import com.ecommerce.order.mapper.OrderItemMapper;
 import com.ecommerce.order.mapper.OrderMapper;
+import com.ecommerce.notification.event.OrderEventPublisher;
 import com.ecommerce.order.util.OrderNoGenerator;
 import com.ecommerce.product.entity.Product;
 import com.ecommerce.product.entity.ProductSku;
@@ -47,6 +48,7 @@ public class OrderService {
     private final ProductSkuService productSkuService;
     private final ProductService productService;
     private final SeckillProductService seckillProductService;
+    private final OrderEventPublisher orderEventPublisher;
 
     public static final int STATUS_PENDING_PAY = 0;
     public static final int STATUS_PAID = 1;
@@ -154,6 +156,12 @@ public class OrderService {
         List<Long> purchasedIds = cartItems.stream().map(CartItem::getId).collect(Collectors.toList());
         cartService.removeCheckedItems(userId, purchasedIds);
 
+        // 7. 发布订单创建事件
+        orderEventPublisher.publishOrderStatusChanged(
+                order.getId(), order.getOrderNo(), userId,
+                -1, OrderService.STATUS_PENDING_PAY, order.getTotalAmount()
+        );
+
         return order;
     }
 
@@ -169,6 +177,7 @@ public class OrderService {
         if (order.getStatus() != STATUS_PENDING_PAY) {
             throw new BizException(400, "只有待支付状态的订单才能取消");
         }
+        int oldStatus = order.getStatus();
 
         List<OrderItem> items = orderItemMapper.selectList(
                 new LambdaQueryWrapper<OrderItem>().eq(OrderItem::getOrderId, orderId)
@@ -179,6 +188,11 @@ public class OrderService {
 
         order.setStatus(STATUS_CANCELLED);
         orderMapper.updateById(order);
+
+        orderEventPublisher.publishOrderStatusChanged(
+                orderId, order.getOrderNo(), userId,
+                oldStatus, STATUS_CANCELLED, order.getTotalAmount()
+        );
     }
 
     @Transactional(rollbackFor = Exception.class)
@@ -190,10 +204,16 @@ public class OrderService {
         if (order.getStatus() != STATUS_PAID && order.getStatus() != STATUS_PENDING_SHIP) {
             throw new BizException(400, "只有已支付/待发货状态的订单才能发货");
         }
+        int oldStatus = order.getStatus();
 
         order.setStatus(STATUS_SHIPPED);
         order.setShippingTime(LocalDateTime.now());
         orderMapper.updateById(order);
+
+        orderEventPublisher.publishOrderStatusChanged(
+                orderId, order.getOrderNo(), order.getUserId(),
+                oldStatus, STATUS_SHIPPED, order.getTotalAmount()
+        );
     }
 
     @Transactional(rollbackFor = Exception.class)
@@ -208,10 +228,16 @@ public class OrderService {
         if (order.getStatus() != STATUS_SHIPPED) {
             throw new BizException(400, "只有已发货状态的订单才能确认收货");
         }
+        int oldStatus = order.getStatus();
 
         order.setStatus(STATUS_COMPLETED);
         order.setFinishTime(LocalDateTime.now());
         orderMapper.updateById(order);
+
+        orderEventPublisher.publishOrderStatusChanged(
+                orderId, order.getOrderNo(), userId,
+                oldStatus, STATUS_COMPLETED, order.getTotalAmount()
+        );
     }
 
     public PageResult<OrderListVO> listOrders(Long userId, Integer status, int page, int size) {
