@@ -1,25 +1,16 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
-import { useRouter, useRoute } from 'vue-router'
+import { useRouter } from 'vue-router'
 import { useUserStore } from '@/stores/user'
-import { Search } from '@element-plus/icons-vue'
+import SearchBar from '@/components/SearchBar.vue'
 
 const router = useRouter()
-const route = useRoute()
 const userStore = useUserStore()
-
-const searchKeyword = ref('')
 
 const isLoggedIn = computed(() => userStore.isLoggedIn)
 const isAdmin = computed(() => userStore.isAdmin)
 const displayName = computed(() => userStore.username)
 const unreadCount = ref(0) // Phase 4 中实现 WebSocket 后更新
-
-function handleSearch() {
-  if (searchKeyword.value.trim()) {
-    router.push({ path: '/search', query: { keyword: searchKeyword.value.trim() } })
-  }
-}
 
 function goLogin() {
   router.push('/login')
@@ -64,16 +55,7 @@ function goSeckill() {
           B2C 商城
         </div>
 
-        <div class="search-bar">
-          <el-input
-            v-model="searchKeyword"
-            placeholder="搜索商品..."
-            :prefix-icon="Search"
-            clearable
-            @keyup.enter="handleSearch"
-            size="large"
-          />
-        </div>
+        <SearchBar />
 
         <div class="header-actions">
           <template v-if="isLoggedIn">
@@ -145,11 +127,6 @@ function goSeckill() {
   color: #409eff;
   cursor: pointer;
   white-space: nowrap;
-}
-
-.search-bar {
-  flex: 1;
-  max-width: 480px;
 }
 
 .header-actions {
