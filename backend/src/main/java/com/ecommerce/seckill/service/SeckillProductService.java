@@ -24,6 +24,14 @@ public class SeckillProductService {
         );
     }
 
+    public List<SeckillProduct> listActive() {
+        return seckillProductMapper.selectList(
+                new LambdaQueryWrapper<SeckillProduct>()
+                        .eq(SeckillProduct::getStatus, 1)
+                        .orderByDesc(SeckillProduct::getCreateTime)
+        );
+    }
+
     public SeckillProduct getById(Long id) {
         SeckillProduct sp = seckillProductMapper.selectById(id);
         if (sp == null) throw new BizException(404, "秒杀商品不存在");
