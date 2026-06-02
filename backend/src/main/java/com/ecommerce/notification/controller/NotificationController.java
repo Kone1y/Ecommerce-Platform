@@ -7,6 +7,7 @@ import com.ecommerce.notification.dto.UnreadCountVO;
 import com.ecommerce.notification.service.NotificationService;
 import com.ecommerce.security.SecurityUserDetails;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -15,7 +16,8 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequestMapping("/api/notifications")
 @RequiredArgsConstructor
-@Tag(name = "站内通知接口", description = "通知列表、标记已读、WebSocket连接")
+@Tag(name = "通知接口", description = "通知列表查询、标记已读、WebSocket连接")
+@SecurityRequirement(name = "Bearer")
 public class NotificationController {
 
     private final NotificationService notificationService;

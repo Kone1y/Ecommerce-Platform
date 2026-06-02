@@ -10,6 +10,7 @@ import com.ecommerce.seckill.mapper.SeckillOrderMapper;
 import com.ecommerce.seckill.service.SeckillProductService;
 import com.ecommerce.seckill.service.SeckillService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -31,7 +32,7 @@ public class SeckillController {
     private final SeckillOrderMapper seckillOrderMapper;
 
     @GetMapping("/list")
-    @Operation(summary = "获取秒杀商品列表")
+    @Operation(summary = "获取秒杀商品列表", description = "查询当前可用的秒杀活动商品列表")
     public Result<List<Map<String, Object>>> listActiveSeckillProducts() {
         List<SeckillProduct> products = seckillProductService.listActive();
 
@@ -53,7 +54,8 @@ public class SeckillController {
     }
 
     @PostMapping("/{seckillProductId}")
-    @Operation(summary = "执行秒杀")
+    @Operation(summary = "执行秒杀", description = "用户参与指定秒杀商品的抢购")
+    @SecurityRequirement(name = "Bearer")
     public Result<String> doSeckill(
             @AuthenticationPrincipal SecurityUserDetails userDetails,
             @PathVariable Long seckillProductId) {
@@ -62,7 +64,8 @@ public class SeckillController {
     }
 
     @GetMapping("/result/{seckillProductId}")
-    @Operation(summary = "查询秒杀结果")
+    @Operation(summary = "查询秒杀结果", description = "查询当前用户对指定秒杀商品的抢购结果")
+    @SecurityRequirement(name = "Bearer")
     public Result<SeckillResultVO> getSeckillResult(
             @AuthenticationPrincipal SecurityUserDetails userDetails,
             @PathVariable Long seckillProductId) {
