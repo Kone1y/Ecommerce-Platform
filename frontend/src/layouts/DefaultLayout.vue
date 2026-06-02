@@ -1,40 +1,38 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { ref, computed, onMounted } from 'vue'
+import { useRouter, useRoute } from 'vue-router'
 import { useUserStore } from '@/stores/user'
 import { useCartStore } from '@/stores/cart'
-import SearchBar from '@/components/SearchBar.vue'
+import { useNotificationStore } from '@/stores/notification'
+import { Search, Bell } from '@element-plus/icons-vue'
 
 const router = useRouter()
+const route = useRoute()
 const userStore = useUserStore()
 const cartStore = useCartStore()
+const notificationStore = useNotificationStore()
+
+const searchKeyword = ref('')
+const cartCount = ref(0)
 
 const isLoggedIn = computed(() => userStore.isLoggedIn)
 const isAdmin = computed(() => userStore.isAdmin)
 const displayName = computed(() => userStore.username)
-const unreadCount = ref(0) // Phase 4 中实现 WebSocket 后更新
-const cartCount = ref(0)
+const unreadCount = computed(() => notificationStore.unreadCount)
 
-/** Load cart count on login, clear on logout */
 onMounted(async () => {
   if (userStore.isLoggedIn) {
+    notificationStore.connect()
     await cartStore.fetchCart()
     cartCount.value = cartStore.cartCount
   }
 })
 
-watch(() => userStore.isLoggedIn, async (loggedIn) => {
-  if (loggedIn) {
-    await cartStore.fetchCart()
-    cartCount.value = cartStore.cartCount
-  } else {
-    cartCount.value = 0
+function handleSearch() {
+  if (searchKeyword.value.trim()) {
+    router.push({ path: '/search', query: { keyword: searchKeyword.value.trim() } })
   }
-})
-
-watch(() => cartStore.cartCount, (val) => {
-  cartCount.value = val
-})
+}
 
 function goLogin() {
   router.push('/login')
@@ -42,6 +40,10 @@ function goLogin() {
 
 function goProfile() {
   router.push('/user/profile')
+}
+
+function goAddresses() {
+  router.push('/user/addresses')
 }
 
 function goCart() {
@@ -61,6 +63,8 @@ function goNotifications() {
 }
 
 function handleLogout() {
+  notificationStore.disconnect()
+  cartCount.value = 0
   userStore.logout()
   router.push('/')
 }
@@ -72,19 +76,30 @@ function goSeckill() {
 
 <template>
   <div class="default-layout">
-    <!-- 顶部导航 -->
     <el-header class="header">
       <div class="header-content">
         <div class="logo" @click="router.push('/')">
           B2C 商城
         </div>
 
-        <SearchBar />
+        <div class="search-bar">
+          <el-input
+            v-model="searchKeyword"
+            placeholder="搜索商品..."
+            :prefix-icon="Search"
+            clearable
+            @keyup.enter="handleSearch"
+            size="large"
+          />
+        </div>
 
         <div class="header-actions">
           <template v-if="isLoggedIn">
             <el-badge :value="unreadCount" :hidden="unreadCount === 0" class="badge-item">
-              <el-button text @click="goNotifications">消息</el-button>
+              <el-button text @click="goNotifications">
+                <el-icon><Bell /></el-icon>
+                消息
+              </el-button>
             </el-badge>
             <el-badge :value="cartCount" :hidden="cartCount === 0" class="badge-item">
               <el-button text @click="goCart">购物车</el-button>
@@ -96,6 +111,7 @@ function goSeckill() {
               <template #dropdown>
                 <el-dropdown-menu>
                   <el-dropdown-item @click="goProfile">个人中心</el-dropdown-item>
+                  <el-dropdown-item @click="goAddresses">地址管理</el-dropdown-item>
                   <el-dropdown-item v-if="isAdmin" @click="goAdmin">管理后台</el-dropdown-item>
                   <el-dropdown-item divided @click="handleLogout">退出登录</el-dropdown-item>
                 </el-dropdown-menu>
@@ -109,12 +125,10 @@ function goSeckill() {
       </div>
     </el-header>
 
-    <!-- 主内容区 -->
     <el-main class="main-content">
       <router-view />
     </el-main>
 
-    <!-- 底部 -->
     <el-footer class="footer">
       <p>B2C 电商平台 &copy; 2026 — 基于 Vue 3 + Spring Boot 3</p>
     </el-footer>
@@ -153,6 +167,11 @@ function goSeckill() {
   color: #409eff;
   cursor: pointer;
   white-space: nowrap;
+}
+
+.search-bar {
+  flex: 1;
+  max-width: 480px;
 }
 
 .header-actions {

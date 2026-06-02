@@ -296,3 +296,17 @@ export interface UserRegistrationTrendVO {
   date: string
   count: number
 }
+
+/** 未读通知数量 */
+export interface UnreadCountVO {
+  count: number
+}
+
+/** WebSocket 消息 */
+export interface WebSocketMessage {
+  type: string
+  data: any
+}
+
+/** 通知类型颜色映射 (Element Plus tag type) */
+export type NotificationTagType = '' | 'success' | 'warning' | 'info' | 'danger'
