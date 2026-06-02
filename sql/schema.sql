@@ -89,3 +89,70 @@ INSERT IGNORE INTO `category` (`id`, `parent_id`, `name`, `icon`, `sort`, `statu
 (7, 2, '女装', NULL, 2, 1),
 (8, 4, '智能手机', NULL, 1, 1),
 (9, 4, '功能手机', NULL, 2, 1);
+
+-- =============================================
+-- Phase 3: Cart, Order, Payment Tables
+-- =============================================
+
+-- 购物车表
+CREATE TABLE IF NOT EXISTS `cart_item` (
+    `id` BIGINT PRIMARY KEY AUTO_INCREMENT,
+    `user_id` BIGINT NOT NULL,
+    `product_id` BIGINT NOT NULL,
+    `sku_id` BIGINT NOT NULL,
+    `quantity` INT NOT NULL DEFAULT 1,
+    `checked` TINYINT DEFAULT 1 COMMENT '1-选中 0-未选中',
+    `create_time` DATETIME DEFAULT CURRENT_TIMESTAMP,
+    `update_time` DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY `uk_user_sku` (`user_id`, `sku_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='购物车项';
+
+-- 订单表
+CREATE TABLE IF NOT EXISTS `orders` (
+    `id` BIGINT PRIMARY KEY AUTO_INCREMENT,
+    `order_no` VARCHAR(32) UNIQUE NOT NULL COMMENT '订单号',
+    `user_id` BIGINT NOT NULL,
+    `total_amount` DECIMAL(10,2) NOT NULL,
+    `status` TINYINT NOT NULL DEFAULT 0 COMMENT '0-待支付 1-已支付 2-待发货 3-已发货 4-已完成 5-已取消 6-退款中 7-已退款',
+    `pay_method` VARCHAR(20),
+    `pay_time` DATETIME,
+    `shipping_time` DATETIME,
+    `finish_time` DATETIME,
+    `address_snapshot` JSON,
+    `remark` VARCHAR(200),
+    `create_time` DATETIME DEFAULT CURRENT_TIMESTAMP,
+    `update_time` DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    INDEX `idx_user_id` (`user_id`),
+    INDEX `idx_order_no` (`order_no`),
+    INDEX `idx_status` (`status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='订单表';
+
+-- 订单项表
+CREATE TABLE IF NOT EXISTS `order_item` (
+    `id` BIGINT PRIMARY KEY AUTO_INCREMENT,
+    `order_id` BIGINT NOT NULL,
+    `product_id` BIGINT NOT NULL,
+    `sku_id` BIGINT NOT NULL,
+    `product_name` VARCHAR(200),
+    `product_image` VARCHAR(255),
+    `sku_name` VARCHAR(100),
+    `quantity` INT NOT NULL,
+    `unit_price` DECIMAL(10,2) NOT NULL,
+    `create_time` DATETIME DEFAULT CURRENT_TIMESTAMP,
+    INDEX `idx_order_id` (`order_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='订单项表';
+
+-- 支付记录表
+CREATE TABLE IF NOT EXISTS `payment_record` (
+    `id` BIGINT PRIMARY KEY AUTO_INCREMENT,
+    `order_id` BIGINT NOT NULL,
+    `payment_no` VARCHAR(64) UNIQUE NOT NULL,
+    `payment_method` VARCHAR(20) NOT NULL COMMENT 'ALIPAY/WX_PAY/MOCK',
+    `amount` DECIMAL(10,2) NOT NULL,
+    `status` TINYINT DEFAULT 0 COMMENT '0-待支付 1-成功 2-失败',
+    `pay_time` DATETIME,
+    `callback_data` JSON,
+    `create_time` DATETIME DEFAULT CURRENT_TIMESTAMP,
+    `update_time` DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    INDEX `idx_order_id` (`order_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='支付记录表';
