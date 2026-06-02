@@ -10,17 +10,15 @@ import java.util.List;
 
 @Data
 @Document(indexName = "products")
-@Setting(settingPath = "/es-settings.json")
-@Mapping(mappingPath = "/es-mappings.json")
 public class ProductDocument {
 
     @Id
     private Long id;
 
-    @Field(type = FieldType.Text, analyzer = "ik_max_word", searchAnalyzer = "ik_smart")
+    @Field(type = FieldType.Text, analyzer = "standard", searchAnalyzer = "standard")
     private String name;
 
-    @Field(type = FieldType.Text, analyzer = "ik_max_word", searchAnalyzer = "ik_smart")
+    @Field(type = FieldType.Text, analyzer = "standard", searchAnalyzer = "standard")
     private String description;
 
     @Field(type = FieldType.Long)
@@ -47,6 +45,6 @@ public class ProductDocument {
     @Field(type = FieldType.Date, format = DateFormat.date_hour_minute_second_millis, pattern = "yyyy-MM-dd'T'HH:mm:ss.SSS")
     private Date createdAt;
 
-    @CompletionField(searchAnalyzer = "ik_smart")
+    @CompletionField(searchAnalyzer = "standard")
     private Completion suggest;
 }
