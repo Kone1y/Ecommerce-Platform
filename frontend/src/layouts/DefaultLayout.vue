@@ -1,16 +1,40 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useUserStore } from '@/stores/user'
+import { useCartStore } from '@/stores/cart'
 import SearchBar from '@/components/SearchBar.vue'
 
 const router = useRouter()
 const userStore = useUserStore()
+const cartStore = useCartStore()
 
 const isLoggedIn = computed(() => userStore.isLoggedIn)
 const isAdmin = computed(() => userStore.isAdmin)
 const displayName = computed(() => userStore.username)
 const unreadCount = ref(0) // Phase 4 中实现 WebSocket 后更新
+const cartCount = ref(0)
+
+/** Load cart count on login, clear on logout */
+onMounted(async () => {
+  if (userStore.isLoggedIn) {
+    await cartStore.fetchCart()
+    cartCount.value = cartStore.cartCount
+  }
+})
+
+watch(() => userStore.isLoggedIn, async (loggedIn) => {
+  if (loggedIn) {
+    await cartStore.fetchCart()
+    cartCount.value = cartStore.cartCount
+  } else {
+    cartCount.value = 0
+  }
+})
+
+watch(() => cartStore.cartCount, (val) => {
+  cartCount.value = val
+})
 
 function goLogin() {
   router.push('/login')
@@ -62,7 +86,9 @@ function goSeckill() {
             <el-badge :value="unreadCount" :hidden="unreadCount === 0" class="badge-item">
               <el-button text @click="goNotifications">消息</el-button>
             </el-badge>
-            <el-button text @click="goCart">购物车</el-button>
+            <el-badge :value="cartCount" :hidden="cartCount === 0" class="badge-item">
+              <el-button text @click="goCart">购物车</el-button>
+            </el-badge>
             <el-button text @click="goOrders">我的订单</el-button>
             <el-button text @click="goSeckill">秒杀</el-button>
             <el-dropdown @command="handleLogout">
