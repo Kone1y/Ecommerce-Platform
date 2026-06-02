@@ -8,10 +8,12 @@ import com.ecommerce.admin.service.AdminProductService;
 import com.ecommerce.common.annotation.AdminOnly;
 import com.ecommerce.common.result.PageResult;
 import com.ecommerce.common.result.Result;
+import com.ecommerce.common.service.MinioService;
 import com.ecommerce.product.entity.Product;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.Map;
 
@@ -21,6 +23,7 @@ import java.util.Map;
 public class AdminProductController {
 
     private final AdminProductService adminProductService;
+    private final MinioService minioService;
 
     @GetMapping
     @AdminOnly
@@ -63,5 +66,11 @@ public class AdminProductController {
     public Result<Void> delete(@PathVariable Long id) {
         adminProductService.deleteProduct(id);
         return Result.success();
+    }
+
+    @PostMapping("/upload")
+    @AdminOnly
+    public Result<String> uploadImage(@RequestParam("file") MultipartFile file) {
+        return Result.success(minioService.upload(file, "product"));
     }
 }
