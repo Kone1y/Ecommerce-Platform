@@ -7,7 +7,7 @@
 ## 一、当前进度
 
 - **Phase 1** ✅ 已完成（项目脚手架 + Element Plus + Pinia + Router + Axios + JWT + 双布局 + 登录注册）
-- **Phase 2** 📋 商品浏览 + 分类导航 + 搜索
+- **Phase 2** ✅ 已完成（首页 + 商品列表/详情 + 分类导航 + ES 搜索 + 搜索建议 + 商品卡片组件）
 - **Phase 3** 📋 购物车 + 下单 + 支付 + 订单管理
 - **Phase 4** 📋 个人中心 + 地址管理 + 通知 (WebSocket)
 - **Phase 5** 📋 秒杀模块
@@ -20,14 +20,14 @@
 |------|------|------|
 | `2026-06-02-frontend-master.md` | ✅ 已完成 | 总览路线图（API 速查、导航结构） |
 | `2026-06-02-frontend-phase1-setup.md` | ✅ 已完成 | 项目脚手架 + 基础设施 + 登录注册 |
-| `2026-06-02-frontend-phase2-products.md` | 📋 待实现 | 商品浏览 + 分类导航 + 搜索 |
+| `2026-06-02-frontend-phase2-products.md` | ✅ 已完成 | 商品浏览 + 分类导航 + 搜索 |
 | `2026-06-02-frontend-phase3-cart-order.md` | 📋 待实现 | 购物车 + 下单 + 支付 + 订单 |
 | `2026-06-02-frontend-phase4-user-notification.md` | 📋 待实现 | 个人中心 + 地址 + 通知 |
 | `2026-06-02-frontend-phase5-seckill.md` | 📋 待实现 | 秒杀模块 |
 | `2026-06-02-frontend-phase6-admin-dashboard.md` | 📋 待实现 | 管理端仪表盘 + 商品/分类管理 |
 | `2026-06-02-frontend-phase7-admin-management.md` | 📋 待实现 | 管理端订单/用户/秒杀管理 |
 
-**下一步：执行 Phase 2（商品浏览 + 分类导航 + 搜索）**
+**下一步：执行 Phase 3（购物车 + 下单 + 支付 + 订单管理）**
 
 ---
 
