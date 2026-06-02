@@ -8,12 +8,14 @@ import com.ecommerce.seckill.mapper.SeckillOrderMapper;
 import com.ecommerce.seckill.service.SeckillProductService;
 import com.ecommerce.seckill.service.SeckillStockService;
 import com.ecommerce.order.service.OrderService;
+import com.ecommerce.product.service.ProductSkuService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
 import org.springframework.amqp.support.AmqpHeaders;
 import org.springframework.messaging.handler.annotation.Header;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 
 @Slf4j
 @Component
@@ -24,6 +26,7 @@ public class SeckillOrderConsumer {
     private final SeckillProductService seckillProductService;
     private final SeckillStockService seckillStockService;
     private final OrderService orderService;
+    private final ProductSkuService productSkuService;
 
     @RabbitListener(queues = RabbitMQConfig.SECKILL_ORDER_QUEUE)
     public void onSeckillOrderMessage(SeckillOrderDTO dto,
@@ -32,48 +35,29 @@ public class SeckillOrderConsumer {
         log.info("收到秒杀订单消息: messageId={}, userId={}, seckillProductId={}",
                 dto.getMessageId(), dto.getUserId(), dto.getSeckillProductId());
 
+        SeckillOrder seckillOrder = null;
         try {
-            // 1. 幂等性校验
-            SeckillOrder existingOrder = seckillOrderMapper.selectOne(
-                    new LambdaQueryWrapper<SeckillOrder>()
-                            .eq(SeckillOrder::getUserId, dto.getUserId())
-                            .eq(SeckillOrder::getSeckillProductId, dto.getSeckillProductId())
-            );
+            // 1. 幂等性校验 + 创建/获取秒杀订单记录
+            seckillOrder = findOrCreateSeckillOrder(dto);
 
-            if (existingOrder != null && existingOrder.getStatus() == 1) {
+            if (seckillOrder.getStatus() == 1) {
                 log.info("秒杀订单已处理（幂等）: userId={}, seckillProductId={}, orderId={}",
-                        dto.getUserId(), dto.getSeckillProductId(), existingOrder.getOrderId());
+                        dto.getUserId(), dto.getSeckillProductId(), seckillOrder.getOrderId());
                 channel.basicAck(deliveryTag, false);
                 return;
             }
 
-            // 2. 创建秒杀订单记录（状态=0 排队中）
-            if (existingOrder == null) {
-                SeckillOrder seckillOrder = new SeckillOrder();
-                seckillOrder.setUserId(dto.getUserId());
-                seckillOrder.setSeckillProductId(dto.getSeckillProductId());
-                seckillOrder.setStatus(0);
-                seckillOrderMapper.insert(seckillOrder);
-            }
-
-            // 3. 调用 OrderService 创建实际订单
+            // 2. 调用 OrderService 创建实际订单
             Long orderId = orderService.createSeckillOrder(
                     dto.getUserId(),
                     dto.getSeckillProductId(),
                     dto.getSkuId()
             );
 
-            // 4. 更新秒杀订单状态为成功
-            SeckillOrder updateOrder = seckillOrderMapper.selectOne(
-                    new LambdaQueryWrapper<SeckillOrder>()
-                            .eq(SeckillOrder::getUserId, dto.getUserId())
-                            .eq(SeckillOrder::getSeckillProductId, dto.getSeckillProductId())
-            );
-            if (updateOrder != null) {
-                updateOrder.setStatus(1);
-                updateOrder.setOrderId(orderId);
-                seckillOrderMapper.updateById(updateOrder);
-            }
+            // 3. 更新秒杀订单状态为成功
+            seckillOrder.setStatus(1);
+            seckillOrder.setOrderId(orderId);
+            seckillOrderMapper.updateById(seckillOrder);
 
             log.info("秒杀订单创建成功: messageId={}, orderId={}, userId={}, seckillProductId={}",
                     dto.getMessageId(), orderId, dto.getUserId(), dto.getSeckillProductId());
@@ -85,19 +69,15 @@ public class SeckillOrderConsumer {
                     dto.getMessageId(), dto.getUserId(), dto.getSeckillProductId(), e);
 
             try {
-                SeckillOrder failedOrder = seckillOrderMapper.selectOne(
-                        new LambdaQueryWrapper<SeckillOrder>()
-                                .eq(SeckillOrder::getUserId, dto.getUserId())
-                                .eq(SeckillOrder::getSeckillProductId, dto.getSeckillProductId())
-                );
-                if (failedOrder != null && failedOrder.getStatus() == 0) {
-                    failedOrder.setStatus(2);
-                    seckillOrderMapper.updateById(failedOrder);
+                if (seckillOrder != null && seckillOrder.getStatus() == 0) {
+                    seckillOrder.setStatus(2);
+                    seckillOrderMapper.updateById(seckillOrder);
                 }
 
                 seckillStockService.restoreStock(dto.getSeckillProductId());
                 seckillProductService.incrementAvailableStock(dto.getSeckillProductId());
-                log.info("已恢复库存: seckillProductId={}", dto.getSeckillProductId());
+                productSkuService.addStock(dto.getSkuId(), 1);
+                log.info("已恢复库存: seckillProductId={}, skuId={}", dto.getSeckillProductId(), dto.getSkuId());
 
                 seckillStockService.removeUserOrdered(dto.getUserId(), dto.getSeckillProductId());
             } catch (Exception ex) {
@@ -110,5 +90,23 @@ public class SeckillOrderConsumer {
                 log.error("消息拒绝失败", ex);
             }
         }
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public SeckillOrder findOrCreateSeckillOrder(SeckillOrderDTO dto) {
+        SeckillOrder existing = seckillOrderMapper.selectOne(
+                new LambdaQueryWrapper<SeckillOrder>()
+                        .eq(SeckillOrder::getUserId, dto.getUserId())
+                        .eq(SeckillOrder::getSeckillProductId, dto.getSeckillProductId())
+        );
+        if (existing != null) {
+            return existing;
+        }
+        SeckillOrder seckillOrder = new SeckillOrder();
+        seckillOrder.setUserId(dto.getUserId());
+        seckillOrder.setSeckillProductId(dto.getSeckillProductId());
+        seckillOrder.setStatus(0);
+        seckillOrderMapper.insert(seckillOrder);
+        return seckillOrder;
     }
 }

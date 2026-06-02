@@ -87,8 +87,15 @@ public class SeckillService {
 
         switch (result.intValue()) {
             case (int) LUA_SUCCESS:
-                sendSeckillOrderMessage(userId, seckillProductId, seckillProduct.getSkuId());
-                log.info("秒杀成功: userId={}, seckillProductId={}", userId, seckillProductId);
+                try {
+                    sendSeckillOrderMessage(userId, seckillProductId, seckillProduct.getSkuId());
+                    log.info("秒杀成功: userId={}, seckillProductId={}", userId, seckillProductId);
+                } catch (Exception e) {
+                    log.error("MQ发送失败，回滚Redis库存: userId={}, seckillProductId={}", userId, seckillProductId, e);
+                    stringRedisTemplate.opsForValue().increment(stockKey);
+                    stringRedisTemplate.delete(orderedKey);
+                    throw new BizException(500, "系统繁忙，请稍后再试");
+                }
                 return "排队中，正在处理订单...";
             case (int) LUA_STOCK_EMPTY:
                 throw new BizException(400, "商品已被抢光");
