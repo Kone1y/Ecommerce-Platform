@@ -9,6 +9,7 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 
 @Slf4j
 @Service
@@ -79,6 +80,34 @@ public class SeckillStockService {
      */
     public void restoreStock(Long seckillProductId) {
         incrementStock(seckillProductId);
+    }
+
+    /**
+     * Preload stock for a single seckill product with TTL.
+     */
+    public void preloadStock(Long seckillProductId, int stock, long expireSeconds) {
+        String key = STOCK_KEY_PREFIX + seckillProductId;
+        stringRedisTemplate.opsForValue().set(key, String.valueOf(stock), expireSeconds, TimeUnit.SECONDS);
+        log.info("Preloaded seckill stock: productId={}, stock={}, expireSeconds={}", seckillProductId, stock, expireSeconds);
+    }
+
+    /**
+     * Mark that a user has ordered a seckill product (idempotent).
+     * Returns true if this is the first time, false if already marked.
+     */
+    public boolean markUserOrdered(Long userId, Long seckillProductId) {
+        String key = "seckill:ordered:" + userId + ":" + seckillProductId;
+        Boolean result = stringRedisTemplate.opsForValue().setIfAbsent(key, "1");
+        return Boolean.TRUE.equals(result);
+    }
+
+    /**
+     * Check if a user has already ordered a seckill product.
+     */
+    public boolean hasUserOrdered(Long userId, Long seckillProductId) {
+        String key = "seckill:ordered:" + userId + ":" + seckillProductId;
+        Boolean exists = stringRedisTemplate.hasKey(key);
+        return Boolean.TRUE.equals(exists);
     }
 
     /**
