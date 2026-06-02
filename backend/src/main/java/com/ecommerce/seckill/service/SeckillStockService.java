@@ -73,4 +73,19 @@ public class SeckillStockService {
         String key = STOCK_KEY_PREFIX + seckillProductId;
         stringRedisTemplate.opsForValue().increment(key);
     }
+
+    /**
+     * Restore stock in Redis (alias for incrementStock, used in consumer error handling).
+     */
+    public void restoreStock(Long seckillProductId) {
+        incrementStock(seckillProductId);
+    }
+
+    /**
+     * Remove the user-ordered flag from Redis so the user can retry.
+     */
+    public void removeUserOrdered(Long userId, Long seckillProductId) {
+        String key = "seckill:ordered:" + userId + ":" + seckillProductId;
+        stringRedisTemplate.delete(key);
+    }
 }

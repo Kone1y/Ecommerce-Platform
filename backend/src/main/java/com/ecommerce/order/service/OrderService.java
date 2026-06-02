@@ -19,9 +19,12 @@ import com.ecommerce.product.entity.Product;
 import com.ecommerce.product.entity.ProductSku;
 import com.ecommerce.product.service.ProductService;
 import com.ecommerce.product.service.ProductSkuService;
+import com.ecommerce.seckill.entity.SeckillProduct;
+import com.ecommerce.seckill.service.SeckillProductService;
 import com.ecommerce.user.entity.UserAddress;
 import com.ecommerce.user.service.AddressService;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -32,6 +35,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class OrderService {
@@ -42,6 +46,7 @@ public class OrderService {
     private final AddressService addressService;
     private final ProductSkuService productSkuService;
     private final ProductService productService;
+    private final SeckillProductService seckillProductService;
 
     public static final int STATUS_PENDING_PAY = 0;
     public static final int STATUS_PAID = 1;
@@ -297,6 +302,58 @@ public class OrderService {
         return orderMapper.selectOne(
                 new LambdaQueryWrapper<Order>().eq(Order::getOrderNo, orderNo)
         );
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public Long createSeckillOrder(Long userId, Long seckillProductId, Long skuId) {
+        SeckillProduct seckillProduct = seckillProductService.getById(seckillProductId);
+
+        ProductSku sku = productSkuService.getByIdForUpdate(skuId);
+        if (sku == null) {
+            throw new BizException(404, "SKU不存在");
+        }
+
+        Product product = productService.getById(seckillProduct.getProductId());
+        if (product == null) {
+            throw new BizException(404, "商品不存在");
+        }
+
+        UserAddress address = addressService.getDefaultAddress(userId);
+        if (address == null) {
+            throw new BizException(400, "请先设置收货地址");
+        }
+
+        Order order = new Order();
+        order.setOrderNo(OrderNoGenerator.generate());
+        order.setUserId(userId);
+        order.setTotalAmount(seckillProduct.getSeckillPrice());
+        order.setStatus(STATUS_PENDING_PAY);
+        order.setAddressSnapshot(buildAddressSnapshot(address));
+
+        orderMapper.insert(order);
+
+        OrderItem orderItem = new OrderItem();
+        orderItem.setOrderId(order.getId());
+        orderItem.setProductId(product.getId());
+        orderItem.setSkuId(skuId);
+        orderItem.setProductName(product.getName());
+        orderItem.setProductImage(product.getMainImage());
+        orderItem.setSkuName(sku.getSkuName());
+        orderItem.setQuantity(1);
+        orderItem.setUnitPrice(seckillProduct.getSeckillPrice());
+        orderItemMapper.insert(orderItem);
+
+        int updated = productSkuService.deductStock(skuId, 1);
+        if (updated == 0) {
+            throw new BizException(400, "SKU库存扣减失败");
+        }
+
+        seckillProductService.decrementAvailableStock(seckillProductId);
+
+        log.info("秒杀订单创建成功: orderId={}, userId={}, seckillProductId={}, skuId={}",
+                order.getId(), userId, seckillProductId, skuId);
+
+        return order.getId();
     }
 
     private Map<String, String> buildAddressSnapshot(UserAddress address) {

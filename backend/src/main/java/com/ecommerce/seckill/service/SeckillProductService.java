@@ -1,6 +1,7 @@
 package com.ecommerce.seckill.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.ecommerce.common.exception.BizException;
 import com.ecommerce.seckill.dto.SeckillProductRequest;
 import com.ecommerce.seckill.entity.SeckillProduct;
@@ -66,5 +67,22 @@ public class SeckillProductService {
         SeckillProduct sp = getById(id);
         sp.setStatus(status);
         seckillProductMapper.updateById(sp);
+    }
+
+    public void decrementAvailableStock(Long seckillProductId) {
+        seckillProductMapper.update(null,
+                new LambdaUpdateWrapper<SeckillProduct>()
+                        .eq(SeckillProduct::getId, seckillProductId)
+                        .gt(SeckillProduct::getAvailableStock, 0)
+                        .setSql("available_stock = available_stock - 1")
+        );
+    }
+
+    public void incrementAvailableStock(Long seckillProductId) {
+        seckillProductMapper.update(null,
+                new LambdaUpdateWrapper<SeckillProduct>()
+                        .eq(SeckillProduct::getId, seckillProductId)
+                        .setSql("available_stock = available_stock + 1")
+        );
     }
 }
