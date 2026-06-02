@@ -15,7 +15,9 @@ import com.ecommerce.product.entity.Product;
 import com.ecommerce.product.entity.ProductSku;
 import com.ecommerce.product.mapper.ProductMapper;
 import com.ecommerce.product.mapper.ProductSkuMapper;
+import com.ecommerce.search.event.ProductChangeEvent;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
@@ -27,6 +29,7 @@ public class ProductService {
     private final ProductMapper productMapper;
     private final ProductSkuMapper productSkuMapper;
     private final CategoryMapper categoryMapper;
+    private final ApplicationEventPublisher eventPublisher;
 
     public PageResult<Product> listProducts(ProductListRequest request) {
         LambdaQueryWrapper<Product> wrapper = new LambdaQueryWrapper<>();
@@ -103,6 +106,7 @@ public class ProductService {
                 productSkuMapper.insert(sku);
             }
         }
+        eventPublisher.publishEvent(new ProductChangeEvent(this, ProductChangeEvent.ChangeType.CREATE, product.getId()));
         return product.getId();
     }
 
@@ -133,6 +137,7 @@ public class ProductService {
                 productSkuMapper.insert(sku);
             }
         }
+        eventPublisher.publishEvent(new ProductChangeEvent(this, ProductChangeEvent.ChangeType.UPDATE, id));
     }
 
     @Transactional
@@ -140,12 +145,14 @@ public class ProductService {
         getById(id);
         productSkuMapper.delete(new LambdaQueryWrapper<ProductSku>().eq(ProductSku::getProductId, id));
         productMapper.deleteById(id);
+        eventPublisher.publishEvent(new ProductChangeEvent(this, ProductChangeEvent.ChangeType.DELETE, id));
     }
 
     public void updateProductStatus(Long id, Integer status) {
         Product product = getById(id);
         product.setStatus(status);
         productMapper.updateById(product);
+        eventPublisher.publishEvent(new ProductChangeEvent(this, ProductChangeEvent.ChangeType.UPDATE, id));
     }
 
     public PageResult<Product> listAllProducts(ProductListRequest request) {
